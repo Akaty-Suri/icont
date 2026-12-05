@@ -22,11 +22,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Find the project folder
+        id: find
+        run: |
+          # If the project zip was uploaded without unzipping, unzip it
+          if ! find . -name settings.gradle -not -path './.git/*' | grep -q .; then
+            for z in $(find . -name '*.zip' -not -path './.git/*'); do unzip -oq "$z" -d unzipped; done
+          fi
+          f=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::settings.gradle not found. Upload the files from inside the unzipped GlassControlCenter folder."
+            ls -R | head -n 60
+            exit 1
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+          echo "Project folder: $(dirname "$f")"
+
       - name: Build APK
+        working-directory: ${{ steps.find.outputs.dir }}
         run: gradle assembleRelease --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: GlassControlCenter-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: '**/app/build/outputs/apk/release/*.apk'
